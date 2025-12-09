@@ -1,0 +1,390 @@
+{
+  "name": "AI Article Generator - WordPress Publisher",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topic-param",
+              "name": "topic",
+              "value": "Come usare l'intelligenza artificiale per migliorare la produttività aziendale",
+              "type": "string"
+            },
+            {
+              "id": "keywords-param",
+              "name": "keywords",
+              "value": "={{ ['intelligenza artificiale', 'produttività', 'automazione', 'AI business'] }}",
+              "type": "array"
+            },
+            {
+              "id": "tone-param",
+              "name": "tone",
+              "value": "professionale",
+              "type": "string"
+            },
+            {
+              "id": "wordCount-param",
+              "name": "wordCount",
+              "value": 1500,
+              "type": "number"
+            },
+            {
+              "id": "language-param",
+              "name": "language",
+              "value": "italiano",
+              "type": "string"
+            },
+            {
+              "id": "wpCategory-param",
+              "name": "wpCategoryId",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "status-param",
+              "name": "publishStatus",
+              "value": "draft",
+              "type": "string"
+            },
+            {
+              "id": "wp-url-param",
+              "name": "wordpressUrl",
+              "value": "https://tuosito.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-f6a7-8901-bcde-f23456789012",
+      "name": "Set Article Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [500, 300],
+      "notesInFlow": true,
+      "notes": "Configura qui i parametri dell'articolo: topic, keywords, tono, lunghezza, categoria WP e status di pubblicazione"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'gpt-4o',\n  messages: [\n    {\n      role: 'system',\n      content: 'Sei un esperto copywriter SEO italiano. Rispondi SEMPRE in formato JSON valido.'\n    },\n    {\n      role: 'user',\n      content: `Crea un outline dettagliato per un articolo su: ${$json.topic}\\n\\nKeywords da includere: ${$json.keywords.join(', ')}\\nTono: ${$json.tone}\\nLunghezza target: ${$json.wordCount} parole\\nLingua: ${$json.language}\\n\\nGenera un JSON con questa struttura:\\n{\\n  \"title\": \"Titolo SEO ottimizzato (max 60 caratteri)\",\\n  \"metaDescription\": \"Meta description (max 155 caratteri)\",\\n  \"outline\": [\\n    {\\n      \"h2\": \"Titolo sezione\",\\n      \"h3\": [\"Sottosezione 1\", \"Sottosezione 2\"],\\n      \"keyPoints\": [\"Punto chiave 1\", \"Punto chiave 2\"]\\n    }\\n  ]\\n}`\n    }\n  ],\n  temperature: 0.7,\n  response_format: { type: 'json_object' }\n}) }}"
+      },
+      "id": "c3d4e5f6-a7b8-9012-cdef-345678901234",
+      "name": "OpenAI - Generate Outline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [750, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Key"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Genera l'outline dell'articolo con GPT-4o. Assicurati di configurare le credenziali OpenAI."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Estrai l'outline dalla risposta OpenAI\nconst response = JSON.parse($input.first().json.body);\nconst outlineData = JSON.parse(response.choices[0].message.content);\n\n// Passa i dati al nodo successivo\nreturn [{\n  json: {\n    ...$input.first().json,\n    title: outlineData.title,\n    metaDescription: outlineData.metaDescription,\n    outline: outlineData.outline,\n    outlineJson: JSON.stringify(outlineData.outline)\n  }\n}];"
+      },
+      "id": "d4e5f6a7-b8c9-0123-defa-456789012345",
+      "name": "Parse Outline Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300],
+      "notesInFlow": true,
+      "notes": "Estrae e formatta l'outline dalla risposta OpenAI"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'gpt-4o',\n  messages: [\n    {\n      role: 'system',\n      content: 'Sei un esperto copywriter SEO italiano. Scrivi contenuti di alta qualità, coinvolgenti e ottimizzati per i motori di ricerca. Usa HTML per la formattazione (h2, h3, p, ul, li, strong, em). NON includere tag html, head, body - solo il contenuto dell\\'articolo.'\n    },\n    {\n      role: 'user',\n      content: `Scrivi l'articolo completo in ${$json.language} basandoti su questo outline:\\n${$json.outlineJson}\\n\\nTitolo: ${$json.title}\\n\\nRequisiti:\\n- Tono: ${$json.tone}\\n- Integra naturalmente queste keywords: ${$json.keywords.join(', ')}\\n- Lunghezza: circa ${$json.wordCount} parole\\n- Inizia con un'introduzione coinvolgente (senza titolo H1)\\n- Usa i tag HTML h2, h3, p, ul, li, strong, em per la formattazione\\n- Concludi con una sezione \"Conclusioni\" e una call-to-action\\n- Scrivi contenuto originale, informativo e di valore`\n    }\n  ],\n  temperature: 0.7,\n  max_tokens: 4000\n}) }}"
+      },
+      "id": "e5f6a7b8-c9d0-1234-efab-567890123456",
+      "name": "OpenAI - Generate Full Article",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1250, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API Key"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Genera il contenuto completo dell'articolo in HTML"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Estrai il contenuto dalla risposta OpenAI\nconst response = JSON.parse($input.first().json.body);\nconst articleContent = response.choices[0].message.content;\n\n// Passa tutti i dati necessari per la pubblicazione\nreturn [{\n  json: {\n    title: $input.first().json.title,\n    content: articleContent,\n    metaDescription: $input.first().json.metaDescription,\n    keywords: $input.first().json.keywords,\n    publishStatus: $input.first().json.publishStatus,\n    wpCategoryId: $input.first().json.wpCategoryId,\n    wordpressUrl: $input.first().json.wordpressUrl,\n    topic: $input.first().json.topic\n  }\n}];"
+      },
+      "id": "f6a7b8c9-d0e1-2345-fabc-678901234567",
+      "name": "Parse Article Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 300],
+      "notesInFlow": true,
+      "notes": "Estrae il contenuto dell'articolo e prepara i dati per WordPress"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.wordpressUrl }}/wp-json/wp/v2/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: $json.title,\n  content: $json.content,\n  status: $json.publishStatus,\n  excerpt: $json.metaDescription,\n  categories: [$json.wpCategoryId]\n}) }}"
+      },
+      "id": "a7b8c9d0-e1f2-3456-abcd-789012345678",
+      "name": "WordPress - Create Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1750, 300],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "CONFIGURE_WORDPRESS_CREDENTIAL_ID",
+          "name": "WordPress Application Password"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Pubblica l'articolo su WordPress. Configura le credenziali con username e Application Password."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepara il report finale\nconst wpResponse = JSON.parse($input.first().json.body);\n\nreturn [{\n  json: {\n    success: true,\n    message: 'Articolo creato con successo!',\n    articleId: wpResponse.id,\n    articleTitle: wpResponse.title.rendered,\n    articleUrl: wpResponse.link,\n    articleStatus: wpResponse.status,\n    createdAt: wpResponse.date\n  }\n}];"
+      },
+      "id": "b8c9d0e1-f2a3-4567-bcde-890123456789",
+      "name": "Format Success Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 300],
+      "notesInFlow": true,
+      "notes": "Formatta la risposta finale con i dettagli dell'articolo pubblicato"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "final-report",
+              "name": "report",
+              "value": "={{ `Articolo Pubblicato!\\n\\nTitolo: ${$json.articleTitle}\\nURL: ${$json.articleUrl}\\nStatus: ${$json.articleStatus}\\nID: ${$json.articleId}\\nData: ${$json.createdAt}` }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c9d0e1f2-a3b4-5678-cdef-901234567890",
+      "name": "Final Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2250, 300],
+      "notesInFlow": true,
+      "notes": "Report finale con tutti i dettagli dell'articolo"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $json.error || 'Errore durante l\\'esecuzione del workflow' }}"
+      },
+      "id": "d0e1f2a3-b4c5-6789-defa-012345678901",
+      "name": "Error Handler",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [1750, 500]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-wp-response",
+              "leftValue": "={{ $json.body }}",
+              "rightValue": "id",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e1f2a3b4-c5d6-7890-efab-123456789012",
+      "name": "Check WP Response",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1750, 400]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Article Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Article Parameters": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Generate Outline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Generate Outline": {
+      "main": [
+        [
+          {
+            "node": "Parse Outline Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Outline Response": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Generate Full Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Generate Full Article": {
+      "main": [
+        [
+          {
+            "node": "Parse Article Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Article Content": {
+      "main": [
+        [
+          {
+            "node": "WordPress - Create Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WordPress - Create Post": {
+      "main": [
+        [
+          {
+            "node": "Format Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success Response": {
+      "main": [
+        [
+          {
+            "node": "Final Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "1.0.0",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "ai-article-generator-v1"
+  },
+  "tags": [
+    {
+      "name": "AI",
+      "id": "ai-tag"
+    },
+    {
+      "name": "WordPress",
+      "id": "wp-tag"
+    },
+    {
+      "name": "Content Generation",
+      "id": "content-tag"
+    }
+  ],
+  "pinData": {}
+}
